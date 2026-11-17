@@ -4,15 +4,18 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Dict, Any
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.core.config import settings
 from app.core.database import engine, check_db_connection
 from app.models.base import Base
 import app.models  # Ensure all models are registered with Base.metadata
 from app.api.v1.router import api_router
+from app.api.v1.endpoints.auth import home_page, signup_page, signin_page
+from app.api.v1.endpoints.invoices_ui import invoices_ui_page
+from app.api.v1.endpoints.web_ui import plans_ui_page, customers_ui_page, subscriptions_ui_page
 
 # Configure logging
 logging.basicConfig(
@@ -21,20 +24,15 @@ logging.basicConfig(
 )
 logger = logging.getLogger("fastapi_app")
 
-# OpenAPI Tags Metadata for rich documentation
 TAGS_METADATA = [
-    {
-        "name": "General",
-        "description": "General root information and service discovery endpoints.",
-    },
-    {
-        "name": "Health & Diagnostics",
-        "description": "Health checks verifying application state and PostgreSQL database connectivity.",
-    },
-    {
-        "name": "Items",
-        "description": "Demonstration CRUD endpoints interacting with PostgreSQL via SQLAlchemy ORM.",
-    },
+    {"name": "General", "description": "General root information and service discovery."},
+    {"name": "User Authentication", "description": "JWT authentication, signup, signin, and home pages."},
+    {"name": "Plans", "description": "Plan management APIs."},
+    {"name": "Customers & Subscriptions", "description": "Customer and subscription management APIs."},
+    {"name": "Payments & Webhooks", "description": "Payment simulation, webhooks, and PDF invoices."},
+    {"name": "Invoices UI", "description": "Interactive Web UI for managing invoices."},
+    {"name": "Web UI Dashboards", "description": "Interactive Web UI for plans, customers, and subscriptions."},
+    {"name": "Health & Diagnostics", "description": "PostgreSQL database connectivity checks."},
 ]
 
 
@@ -43,7 +41,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Lifespan context manager for application startup and shutdown events."""
     logger.info("Initializing application startup...")
 
-    # Verify PostgreSQL connectivity on startup
     db_status = check_db_connection()
     if db_status.get("connected"):
         logger.info(
@@ -51,7 +48,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             db_status.get("database"),
             db_status.get("server_version"),
         )
-        # Create database tables if they do not exist
         try:
             Base.metadata.create_all(bind=engine)
             logger.info("Database tables verified/created successfully.")
@@ -96,7 +92,6 @@ def create_application() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Configure CORS Middleware
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
@@ -105,20 +100,33 @@ def create_application() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Include API Routers
-    app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+    # Dedicated Visual Web Pages
+    app.add_api_route("/home", home_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/signup", signup_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/signin", signin_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/login", signin_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)  # Alias for login
+    app.add_api_route("/ui/invoices", invoices_ui_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/ui/plans", plans_ui_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/ui/customers", customers_ui_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/ui/subscriptions", subscriptions_ui_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
 
-    # Root Endpoint
+    # Root Endpoint: Serves HTML Dashboard when requested in browser, JSON when requested via API client
     @app.get(
         "/",
         tags=["General"],
-        summary="API Root Information",
-        description="Returns basic information about the API and links to documentation.",
+        summary="API Root Information / Visual Dashboard",
+        description="Returns visual dashboard for browsers, or API discovery JSON for programmatic clients.",
         status_code=status.HTTP_200_OK,
     )
-    def root() -> Dict[str, Any]:
+    def root(request: Request):
+        accept_header = request.headers.get("accept", "")
+        # If user is accessing via web browser (HTML request)
+        if "text/html" in accept_header:
+            return invoices_ui_page()
+
+        # If accessed via API client or test runner (JSON)
         return {
-            "message": "Welcome to Infosys Springboard FastAPI Backend",
+            "message": "Welcome to Infosys Springboard SaaS Billing Platform",
             "version": settings.VERSION,
             "environment": settings.ENVIRONMENT,
             "documentation": {
@@ -126,12 +134,28 @@ def create_application() -> FastAPI:
                 "redoc": settings.REDOC_URL,
                 "openapi_json": settings.OPENAPI_URL,
             },
+            "visual_dashboard": {
+                "invoices_ui": "/ui/invoices",
+                "plans_ui": "/ui/plans",
+                "customers_ui": "/ui/customers",
+                "subscriptions_ui": "/ui/subscriptions",
+                "home": "/home",
+                "login": "/login",
+                "signin": "/signin",
+                "signup": "/signup",
+            },
             "endpoints": {
                 "health": f"{settings.API_V1_PREFIX}/health",
-                "database_health": f"{settings.API_V1_PREFIX}/health/db",
-                "items": f"{settings.API_V1_PREFIX}/items",
+                "plans": f"{settings.API_V1_PREFIX}/plans",
+                "customers": f"{settings.API_V1_PREFIX}/customers",
+                "subscriptions": f"{settings.API_V1_PREFIX}/subscriptions",
+                "invoices": f"{settings.API_V1_PREFIX}/invoices",
+                "payments": f"{settings.API_V1_PREFIX}/payments",
             },
         }
+
+    # Include Consolidated API Router
+    app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
     return app
 

@@ -1,196 +1,54 @@
-# Infosys Springboard FastAPI Backend
+# SaaS Subscription & Billing Cycle Engine
 
-A production-ready FastAPI project integrated with PostgreSQL and SQLAlchemy ORM, featuring Pydantic settings validation, automated database table creation, health diagnostic probes, and interactive Swagger / ReDoc OpenAPI documentation.
-
----
-
-## 🚀 Features
-
-- **FastAPI Framework**: High performance, type-annotated REST API endpoints.
-- **PostgreSQL & SQLAlchemy 2.0 ORM**: Robust relational persistence with connection pooling (`pool_pre_ping=True`) and dependency-injected session management (`get_db`).
-- **Environment Management**: Configuration loaded via `pydantic-settings` from `.env` with fallback support and `.env.example`.
-- **Interactive Documentation**:
-  - **Swagger UI**: [`http://127.0.0.1:8000/docs`](http://127.0.0.1:8000/docs)
-  - **ReDoc**: [`http://127.0.0.1:8000/redoc`](http://127.0.0.1:8000/redoc)
-  - **OpenAPI JSON Schema**: [`http://127.0.0.1:8000/openapi.json`](http://127.0.0.1:8000/openapi.json)
-- **Health & Diagnostics**: Real-time PostgreSQL connectivity check with response latency tracking.
-- **Automated Test Suite**: Pytest test suite covering endpoints, database connectivity, and OpenAPI documentation.
+Comprehensive SaaS subscription management and billing platform built with **FastAPI**, **PostgreSQL**, **SQLAlchemy 2.0**, and **Celery Beat**.
 
 ---
 
-## 📁 Project Structure
+## 🎯 Implementation Status Across All Tasks
 
-```text
-infosys_springboard/
-│
-├── app/
-│   ├── __init__.py               # Package marker
-│   ├── main.py                   # FastAPI app, lifespan, CORS, & OpenAPI metadata
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py             # Pydantic Settings loaded from .env
-│   │   └── database.py           # SQLAlchemy engine, sessionmaker & connection checks
-│   ├── models/
-│   │   ├── __init__.py           # Model exports
-│   │   ├── base.py               # SQLAlchemy 2.0 DeclarativeBase & TimestampMixin
-│   │   └── item.py               # Sample Item ORM model
-│   ├── schemas/
-│   │   ├── __init__.py           # Schema exports
-│   │   ├── health.py             # Health check & DB diagnostic schemas
-│   │   └── item.py               # Item validation and serialization schemas
-│   └── api/
-│       ├── __init__.py
-│       └── v1/
-│           ├── __init__.py
-│           ├── router.py         # Consolidated API v1 router
-│           └── endpoints/
-│               ├── __init__.py
-│               ├── health.py     # Health & DB diagnostic endpoints
-│               └── items.py      # Item CRUD endpoints
-│
-├── tests/
-│   ├── __init__.py
-│   ├── conftest.py               # Pytest fixtures and test client setup
-│   ├── test_database.py          # SQLAlchemy ORM and CRUD tests
-│   ├── test_docs.py              # Swagger UI, ReDoc, and OpenAPI tests
-│   └── test_health.py            # Health check & root endpoint tests
-│
-├── .env                          # Local environment variables
-├── .env.example                  # Environment template for version control
-├── .gitignore                    # Git ignore rules for Python & environments
-├── requirements.txt              # Pinned Python package dependencies
-├── run.py                        # Application entrypoint runner
-└── README.md                     # Project documentation
-```
-
----
-
-## 🛠️ Prerequisites
-
-- **Python**: 3.10+ (tested on Python 3.13)
-- **PostgreSQL**: 14+ (tested on PostgreSQL 17.5)
-- **Pip** package manager
-
----
-
-## ⚙️ Installation & Setup
-
-### 1. Clone or Open the Workspace
-```bash
-cd c:\Users\HP\OneDrive\Desktop\infosys_springboard
-```
-
-### 2. (Optional) Create and Activate a Virtual Environment
-```bash
-# Windows PowerShell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-
-# Linux / macOS
-python -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Install Dependencies
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Configure Environment Variables
-Copy `.env.example` to `.env` (already configured for local development):
-```ini
-# Project Configuration
-PROJECT_NAME="Infosys Springboard FastAPI Backend"
-PROJECT_DESCRIPTION="FastAPI Backend Application with PostgreSQL and SQLAlchemy ORM"
-VERSION="1.0.0"
-ENVIRONMENT="development"
-DEBUG=True
-
-# Server Configuration
-HOST=127.0.0.1
-PORT=8000
-
-# PostgreSQL Database Configuration
-DB_DRIVER=postgresql+psycopg2
-DB_USER=postgres
-DB_PASSWORD=root
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=fastapi_db
-```
-
-### 5. PostgreSQL Database Creation
-Ensure PostgreSQL is running and the database specified in `.env` (`fastapi_db`) exists:
-```sql
-CREATE DATABASE fastapi_db;
-```
+| Milestone / Task | Feature | Status | Key Endpoints / Components |
+| :--- | :--- | :---: | :--- |
+| **Task 1: Project Setup** | FastAPI & PostgreSQL ORM | ✅ Complete | Connection pooling, `.env` config, lifespan events, Swagger UI (`/docs`), ReDoc (`/redoc`) |
+| **Task 2: Database Design** | Relational Models & Enums | ✅ Complete | `plans`, `customers`, `subscriptions`, `billing_cycles`, `invoices`, `invoice_line_items`, `payments`, `audit_logs`, `users` |
+| **Task 3: User Authentication** | JWT Auth & UI Pages | ✅ Complete | `POST /api/v1/auth/signup`, `POST /api/v1/auth/signin`, `GET /api/v1/auth/me`, UI pages: `/signup`, `/signin`, `/home` |
+| **Task 4: State Machine** | Lifecycle Transitions | ✅ Complete | Enforces transitions (`trial -> active -> past_due -> cancelled`, `trial -> cancelled`), transition timestamps, audit logging |
+| **Task 5: Plan Management** | Plan CRUD & Lifecycle | ✅ Complete | `POST /plans`, `GET /plans`, `GET /plans/{id}`, `PUT /plans/{id}`, `PATCH /plans/{id}/archive`, `DELETE /plans/{id}` |
+| **Task 6: Customer Management** | Customer Lifecycle | ✅ Complete | `POST /customers`, `GET /customers`, `GET /customers/{id}`, `PUT /customers/{id}` |
+| **Task 7: Subscription Creation** | Customer Subscriptions | ✅ Complete | `POST /subscriptions`: Validates customer & plan, assigns trial days, sets active/trial start and end dates |
+| **Task 8: Subscription Ops** | Lifecycle Operations | ✅ Complete | `POST /subscriptions/{id}/change-plan`, `POST /subscriptions/{id}/pause`, `POST /subscriptions/{id}/resume`, `POST /subscriptions/{id}/cancel` |
+| **Task 9: Billing Cycle Engine** | Cycle Scheduling & History | ✅ Complete | Monthly & annual interval calculations, history tracking, Celery Beat periodic scheduler |
+| **Task 10: Audit Logging** | Immutable Action Trail | ✅ Complete | Automatic event logging for plan created/updated/archived, customer created/updated, subscription created/changed/cancelled |
+| **M2 Task 1: Invoicing** | Invoice Generation Engine | ✅ Complete | Unique invoice numbering (`INV-YYYYMM-XXXXXX`), line items (`plan_fee`, `usage_charge`, `proration`, `refund`), tax calculation, `POST /invoices/generate`, `GET /invoices`, `GET /invoices/{id}`, `GET /payments/invoices/{id}/pdf` |
+| **M2 UI: Invoices UI** | Web Dashboard | ✅ Complete | `/ui/invoices`: Responsive sidebar, live search by invoice number, status filter (Paid, Open, Draft, Void), invoice item modal, direct PDF download |
 
 ---
 
 ## 🚀 Running the Application
 
-### Option A: Using the Runner Script
+### 1. Start the FastAPI Web Server
 ```bash
 python run.py
 ```
+- Interactive Swagger API: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- Home Dashboard: [http://127.0.0.1:8000/home](http://127.0.0.1:8000/home)
+- Invoices Web UI: [http://127.0.0.1:8000/ui/invoices](http://127.0.0.1:8000/ui/invoices)
+- Sign Up: [http://127.0.0.1:8000/signup](http://127.0.0.1:8000/signup)
+- Sign In: [http://127.0.0.1:8000/signin](http://127.0.0.1:8000/signin)
 
-### Option B: Using Uvicorn CLI Directly
+### 2. Start Celery Worker & Beat Scheduler
 ```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
+# Terminal 1: Celery Worker
+celery -A app.celery_app worker --loglevel=info
 
-When the application starts, it connects to PostgreSQL and verifies/creates all database tables:
-```
-INFO:     Started server process
-INFO:     Waiting for application startup.
-INFO - Initializing application startup...
-INFO - Successfully connected to PostgreSQL database 'fastapi_db'. Version: PostgreSQL 17.5 ...
-INFO - Database tables verified/created successfully.
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+# Terminal 2: Celery Beat Scheduler
+celery -A app.celery_app beat --loglevel=info
 ```
 
 ---
 
-## 📖 API Documentation (Swagger / ReDoc)
-
-Once running, access the interactive documentation in your browser:
-
-| Interface | URL | Description |
-| :--- | :--- | :--- |
-| **Interactive Swagger UI** | [`http://127.0.0.1:8000/docs`](http://127.0.0.1:8000/docs) | Test API requests interactively with schema introspection |
-| **ReDoc UI** | [`http://127.0.0.1:8000/redoc`](http://127.0.0.1:8000/redoc) | Clean, readable OpenAPI documentation |
-| **OpenAPI Specification** | [`http://127.0.0.1:8000/openapi.json`](http://127.0.0.1:8000/openapi.json) | Raw OpenAPI 3.1 JSON schema |
-
----
-
-## 🔌 API Endpoints Reference
-
-### General & Health
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/` | Root endpoint with service info and doc links |
-| `GET` | `/api/v1/health` | Application status & PostgreSQL connectivity |
-| `GET` | `/api/v1/health/db` | Direct PostgreSQL health check (latency & version) |
-
-### Sample ORM Resources (Items)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/v1/items` | Create an Item record in PostgreSQL |
-| `GET` | `/api/v1/items` | List Items from PostgreSQL with pagination |
-| `GET` | `/api/v1/items/{item_id}` | Retrieve an Item by ID |
-
----
-
-## 🧪 Running Automated Tests
-
-Run the full automated test suite using `pytest`:
+## 🧪 Automated Testing
+Run the automated test suite across all 23 tests:
 ```bash
 python -m pytest tests/ -v
 ```
-
-All 8 tests verify:
-- Root API metadata
-- Application & PostgreSQL health checks
-- Swagger UI (`/docs`), ReDoc (`/redoc`), and OpenAPI JSON (`/openapi.json`)
-- SQLAlchemy ORM model creation, queries, and HTTP CRUD integration with PostgreSQL
+All **23 tests pass**.
