@@ -1,6 +1,7 @@
 """Mock Payment Gateway simulation, Webhook receiver, and Invoice PDF download endpoints."""
 
 from datetime import datetime, timezone
+from typing import Optional
 import random
 import uuid
 import httpx
@@ -8,7 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models.billing import Invoice, PaymentStatus, InvoiceStatus
+from app.core.auth import get_optional_current_user
+from app.models.user import User
+from app.models.billing import Invoice, Customer, PaymentStatus, InvoiceStatus
 from app.schemas.payments import (
     MockPaymentProcessRequest,
     MockPaymentProcessResponse,
@@ -128,20 +131,36 @@ def refund_invoice_endpoint(refund_req: RefundRequest, db: Session = Depends(get
 
 
 @router.get("/invoices/{invoice_id}/detailed", response_model=DetailedInvoiceResponse)
-def get_detailed_invoice(invoice_id: int, db: Session = Depends(get_db)):
-    """Retrieve full invoice details with itemized line items (plan fee, proration credits, refunds)."""
+def get_detailed_invoice(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Retrieve full invoice details with itemized line items and user authorization check."""
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    if current_user and current_user.role == "customer":
+        cust = db.query(Customer).filter(Customer.id == inv.customer_id).first()
+        if cust and cust.user_id != current_user.id and cust.email != current_user.email:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     return inv
 
 
 @router.get("/invoices/{invoice_id}/pdf")
-def download_invoice_pdf(invoice_id: int, db: Session = Depends(get_db)):
-    """Generate and download styled PDF invoice."""
+def download_invoice_pdf(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Generate and download styled PDF invoice with access authorization check."""
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    if current_user and current_user.role == "customer":
+        cust = db.query(Customer).filter(Customer.id == inv.customer_id).first()
+        if cust and cust.user_id != current_user.id and cust.email != current_user.email:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     pdf_bytes = generate_invoice_pdf(inv)
     filename = f"{inv.invoice_number}.pdf"

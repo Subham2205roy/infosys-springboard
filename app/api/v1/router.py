@@ -10,6 +10,7 @@ from app.api.v1.endpoints import (
     auth,
     invoices_ui,
     web_ui,
+    dashboard_ui,
 )
 
 api_router = APIRouter()
@@ -37,3 +38,6 @@ api_router.include_router(invoices_ui.router)
 
 # Include Plans, Customers, and Subscriptions UI Dashboards
 api_router.include_router(web_ui.router)
+
+# Include Unified Command Center Dashboard
+api_router.include_router(dashboard_ui.router)

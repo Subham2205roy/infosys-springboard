@@ -12,6 +12,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(..., min_length=6, examples=["secret123"])
+    role: Optional[str] = Field(default="customer", max_length=50, examples=["customer", "admin", "billing_manager"])
 
 
 class UserLogin(BaseModel):
@@ -23,6 +24,7 @@ class UserResponse(UserBase):
     id: int
     is_active: bool
     is_superuser: bool
+    role: str = "customer"
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

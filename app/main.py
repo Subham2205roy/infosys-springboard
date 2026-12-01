@@ -16,6 +16,7 @@ from app.api.v1.router import api_router
 from app.api.v1.endpoints.auth import home_page, signup_page, signin_page
 from app.api.v1.endpoints.invoices_ui import invoices_ui_page
 from app.api.v1.endpoints.web_ui import plans_ui_page, customers_ui_page, subscriptions_ui_page
+from app.api.v1.endpoints.dashboard_ui import dashboard_page
 
 # Configure logging
 logging.basicConfig(
@@ -102,6 +103,8 @@ def create_application() -> FastAPI:
 
     # Dedicated Visual Web Pages
     app.add_api_route("/home", home_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/dashboard", dashboard_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
+    app.add_api_route("/ui/dashboard", dashboard_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
     app.add_api_route("/signup", signup_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
     app.add_api_route("/signin", signin_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)
     app.add_api_route("/login", signin_page, methods=["GET"], include_in_schema=False, response_class=HTMLResponse)  # Alias for login
@@ -122,7 +125,7 @@ def create_application() -> FastAPI:
         accept_header = request.headers.get("accept", "")
         # If user is accessing via web browser (HTML request)
         if "text/html" in accept_header:
-            return invoices_ui_page()
+            return home_page()
 
         # If accessed via API client or test runner (JSON)
         return {
@@ -135,11 +138,12 @@ def create_application() -> FastAPI:
                 "openapi_json": settings.OPENAPI_URL,
             },
             "visual_dashboard": {
+                "dashboard": "/dashboard",
+                "home": "/home",
                 "invoices_ui": "/ui/invoices",
                 "plans_ui": "/ui/plans",
                 "customers_ui": "/ui/customers",
                 "subscriptions_ui": "/ui/subscriptions",
-                "home": "/home",
                 "login": "/login",
                 "signin": "/signin",
                 "signup": "/signup",

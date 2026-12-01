@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription billing that runs itself.</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-canvas: #f8f8f6;
+            --text-main: #111827;
+            --text-muted: #52525b;
+            --btn-pine: #0e5a4e;
+            --btn-pine-hover: #0b473e;
+            --credit-green: #059669;
+            --card-border: #eaeaea;
+            --card-bg: #ffffff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .navbar {
+            background: transparent;
+            padding: 24px 0 12px;
+        }
+        .hero-section {
+            padding: 48px 0 64px;
+        }
+        .hero-title {
+            font-size: 52px;
+            font-weight: 800;
+            letter-spacing: -0.035em;
+            line-height: 1.12;
+            color: var(--text-main);
+            margin-bottom: 24px;
+        }
+        .hero-subtext {
+            font-size: 17px;
+            line-height: 1.6;
+            color: var(--text-muted);
+            max-width: 480px;
+            margin-bottom: 32px;
+        }
+        .btn-pine {
+            background-color: var(--btn-pine);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 15px;
+            padding: 10px 22px;
+            border-radius: 8px;
+            border: none;
+            transition: background-color 0.15s ease-in-out;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-pine:hover {
+            background-color: var(--btn-pine-hover);
+            color: #ffffff;
+        }
+        .btn-outline-neutral {
+            background-color: #ffffff;
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 15px;
+            padding: 10px 22px;
+            border-radius: 8px;
+            border: 1px solid #d4d4d8;
+            transition: all 0.15s ease-in-out;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-outline-neutral:hover {
+            background-color: #f4f4f5;
+            color: var(--text-main);
+            border-color: #a1a1aa;
+        }
+        .statement-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.03);
+        }
+        .statement-header {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+        .statement-sub {
+            font-size: 13px;
+            color: #71717a;
+            margin-bottom: 28px;
+        }
+        .statement-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 15px;
+            padding: 8px 0;
+            color: #27272a;
+        }
+        .statement-credit {
+            color: var(--credit-green);
+            font-weight: 600;
+        }
+        .statement-divider {
+            border-top: 1px solid #f4f4f5;
+            margin: 16px 0;
+        }
+        .statement-due-label {
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--text-main);
+        }
+        .statement-due-val {
+            font-weight: 800;
+            font-size: 20px;
+            color: var(--text-main);
+        }
+        .features-section {
+            padding: 32px 0 80px;
+        }
+        .section-heading {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text-main);
+            margin-bottom: 28px;
+        }
+        .feature-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 28px;
+            height: 100%;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .feature-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px -3px rgba(0, 0, 0, 0.04);
+        }
+        .feature-card-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 12px;
+        }
+        .feature-card-desc {
+            font-size: 14px;
+            line-height: 1.55;
+            color: var(--text-muted);
+            margin: 0;
+        }
+        .demo-helper-btn {
+            background: #f4f4f5;
+            border: 1px solid #e4e4e7;
+            color: #3f3f46;
+            border-radius: 6px;
+            font-size: 12px;
+            padding: 4px 10px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .demo-helper-btn:hover {
+            background: #e4e4e7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1140px;">
+        <!-- Minimal Navbar -->
+        <nav class="navbar d-flex justify-content-between align-items-center">
+            <a class="text-decoration-none d-flex align-items-center text-dark fw-bold fs-5" href="/home">
+                <span class="me-2" style="color: var(--btn-pine);">⚡</span>
+                <span style="letter-spacing: -0.02em;">BillingEngine</span>
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <a href="http://localhost:8000/docs" target="_blank" class="text-decoration-none text-muted small fw-semibold">Swagger Docs</a>
+                <span id="sessionNavSlot">
+                    <button class="btn btn-sm btn-pine" onclick="openAuthModal('signin')">Sign in</button>
+                </span>
+            </div>
+        </nav>
+
+        <!-- Active Session Alert (shown if logged in) -->
+        <div id="activeSessionBar" class="d-none alert alert-light border rounded-3 p-3 my-3 d-flex justify-content-between align-items-center">
+            <div>
+                <span class="fw-bold" id="activeUserName">Logged In</span>
+                <span class="badge bg-secondary ms-2" id="activeUserRole">CUSTOMER</span>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="http://localhost:8000/dashboard" class="btn btn-sm btn-pine">Go to Dashboard &rarr;</a>
+                <button class="btn btn-sm btn-outline-secondary" onclick="logoutSession()">Sign Out</button>
+            </div>
+        </div>
+
+        <!-- Hero Section -->
+        <section class="hero-section">
+            <div class="row align-items-center g-5">
+                <!-- Left: Headline & Actions -->
+                <div class="col-lg-7">
+                    <h1 class="hero-title">
+                        Subscription billing that runs itself.
+                    </h1>
+                    <p class="hero-subtext">
+                        Plans, trials, renewals, prorated upgrades and invoices in one place, so you stop reconciling spreadsheets.
+                    </p>
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <button class="btn-pine" onclick="openAuthModal('signup')">Create account</button>
+                        <button class="btn-outline-neutral" onclick="openAuthModal('signin')">Sign in</button>
+                    </div>
+                </div>
+
+                <!-- Right: Plan Change Statement Card (Exact Reference Look) -->
+                <div class="col-lg-5">
+                    <div class="statement-card">
+                        <div class="statement-header">Plan change statement</div>
+                        <div class="statement-sub">Pro &rarr; Premium on 15 Jul</div>
+
+                        <div class="statement-row">
+                            <span>Unused Pro credit</span>
+                            <span class="statement-credit">-&#8377;500</span>
+                        </div>
+                        <div class="statement-row">
+                            <span>Premium, 15 days</span>
+                            <span class="fw-semibold">+&#8377;1,000</span>
+                        </div>
+
+                        <div class="statement-divider"></div>
+
+                        <div class="statement-row">
+                            <span class="statement-due-label">Amount due</span>
+                            <span class="statement-due-val">&#8377;500</span>
+                        </div>
+
+                        <!-- Interactive demo login fast-fill bar -->
+                        <div class="mt-4 pt-3 border-top">
+                            <div class="small text-muted mb-2 d-flex justify-content-between align-items-center">
+                                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700;">1-Click Demo Accounts</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="demo-helper-btn" onclick="quickLogin('admin@saas.com', 'admin123', 'admin', 'System Admin')">👑 Admin</button>
+                                <button type="button" class="demo-helper-btn" onclick="quickLogin('finance@saas.com', 'finance123', 'billing_manager', 'Finance Lead')">💼 Billing Mgr</button>
+                                <button type="button" class="demo-helper-btn" onclick="quickLogin('sarah@cyberdyne.com', 'sarah123', 'customer', 'Sarah Connor')">👤 Customer</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Grid Section -->
+        <section class="features-section">
+            <h2 class="section-heading">Everything a billing team needs</h2>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-card-title">Fair proration</div>
+                        <p class="feature-card-desc">
+                            Mid-cycle upgrades and downgrades are credited and charged by the day.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-card-title">Safe lifecycle</div>
+                        <p class="feature-card-desc">
+                            Trial, active, past due and cancelled, with only valid transitions allowed.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-card-title">Invoices and payments</div>
+                        <p class="feature-card-desc">
+                            Unique invoice numbers, PDF download and webhook-driven payment status.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Clean Modal for Sign In / Registration -->
+    <div class="modal fade" id="authModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="p-4 bg-white">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold m-0" id="authModalTitle">Sign in</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+
+                    <div id="authAlert" class="alert d-none py-2 px-3 small rounded-3 mb-3"></div>
+
+                    <!-- Sign In Form -->
+                    <form id="modalSignInForm">
+                        <div class="mb-3">
+                            <label class="form-label small text-muted fw-semibold mb-1">Email address</label>
+                            <input type="email" id="modalSignInEmail" class="form-control" required placeholder="name@company.com">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small text-muted fw-semibold mb-1">Password</label>
+                            <input type="password" id="modalSignInPassword" class="form-control" required placeholder="••••••••">
+                        </div>
+                        <button type="submit" class="btn btn-pine w-100 py-2 fw-semibold" id="modalSignInBtn">
+                            Continue to Dashboard &rarr;
+                        </button>
+                        <div class="text-center mt-3 small text-muted">
+                            Don't have an account? <a href="#" class="text-decoration-none fw-semibold" style="color: var(--btn-pine);" onclick="switchAuthMode('signup')">Create one</a>
+                        </div>
+                    </form>
+
+                    <!-- Register Form -->
+                    <form id="modalSignUpForm" class="d-none">
+                        <div class="mb-2">
+                            <label class="form-label small text-muted fw-semibold mb-1">Full name</label>
+                            <input type="text" id="modalSignUpName" class="form-control" required placeholder="Subham Roy">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small text-muted fw-semibold mb-1">Email address</label>
+                            <input type="email" id="modalSignUpEmail" class="form-control" required placeholder="name@company.com">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small text-muted fw-semibold mb-1">Password</label>
+                            <input type="password" id="modalSignUpPassword" class="form-control" required minlength="6" placeholder="Min 6 characters">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small text-muted fw-semibold mb-1">Role clearance</label>
+                            <select id="modalSignUpRole" class="form-select">
+                                <option value="admin">Admin (Full Access & Plans)</option>
+                                <option value="billing_manager">Billing Manager (Subscriptions & Invoices)</option>
+                                <option value="customer" selected>Customer (Self-Service)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-pine w-100 py-2 fw-semibold" id="modalSignUpBtn">
+                            Create Account &rarr;
+                        </button>
+                        <div class="text-center mt-3 small text-muted">
+                            Already have an account? <a href="#" class="text-decoration-none fw-semibold" style="color: var(--btn-pine);" onclick="switchAuthMode('signin')">Sign in</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = window.location.port === '8000' ? '' : 'http://localhost:8000';
+        let authModalInstance;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            authModalInstance = new bootstrap.Modal(document.getElementById('authModal'));
+            checkExistingSession();
+        });
+
+        function checkExistingSession() {
+            const token = localStorage.getItem('access_token');
+            const userJson = localStorage.getItem('user');
+            if (token && userJson) {
+                try {
+                    const user = JSON.parse(userJson);
+                    document.getElementById('activeSessionBar').classList.remove('d-none');
+                    document.getElementById('activeUserName').textContent = user.full_name || user.email;
+                    document.getElementById('activeUserRole').textContent = (user.role || 'customer').toUpperCase();
+
+                    document.getElementById('sessionNavSlot').innerHTML = `
+                        <a href="${API_BASE || 'http://localhost:8000'}/dashboard" class="btn btn-sm btn-pine">Dashboard</a>
+                    `;
+                } catch(e) {}
+            }
+        }
+
+        function logoutSession() {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user');
+            document.getElementById('activeSessionBar').classList.add('d-none');
+            document.getElementById('sessionNavSlot').innerHTML = `
+                <button class="btn btn-sm btn-pine" onclick="openAuthModal('signin')">Sign in</button>
+            `;
+        }
+
+        function openAuthModal(mode) {
+            switchAuthMode(mode);
+            authModalInstance.show();
+        }
+
+        function switchAuthMode(mode) {
+            const signInForm = document.getElementById('modalSignInForm');
+            const signUpForm = document.getElementById('modalSignUpForm');
+            const title = document.getElementById('authModalTitle');
+            const alertBox = document.getElementById('authAlert');
+            alertBox.classList.add('d-none');
+
+            if (mode === 'signup') {
+                title.textContent = 'Create account';
+                signInForm.classList.add('d-none');
+                signUpForm.classList.remove('d-none');
+            } else {
+                title.textContent = 'Sign in';
+                signInForm.classList.remove('d-none');
+                signUpForm.classList.add('d-none');
+            }
+        }
+
+        function showAlert(type, text) {
+            const alertBox = document.getElementById('authAlert');
+            alertBox.className = `alert alert-${type} py-2 px-3 small rounded-3 mb-3`;
+            alertBox.textContent = text;
+            alertBox.classList.remove('d-none');
+        }
+
+        async function quickLogin(email, password, role, name) {
+            try {
+                let res = await fetch(`${API_BASE}/api/v1/auth/signin`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email, password })
+                });
+                if (!res.ok) {
+                    await fetch(`${API_BASE}/api/v1/auth/signup`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ full_name: name, email, password, role })
+                    });
+                    res = await fetch(`${API_BASE}/api/v1/auth/signin`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ email, password })
+                    });
+                }
+                const data = await res.json();
+                if (res.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    window.location.href = `${API_BASE || 'http://localhost:8000'}/dashboard`;
+                }
+            } catch(e) {
+                openAuthModal('signin');
+            }
+        }
+
+        document.getElementById('modalSignInForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('modalSignInBtn');
+            btn.disabled = true;
+            btn.textContent = 'Verifying...';
+
+            const email = document.getElementById('modalSignInEmail').value.trim();
+            const password = document.getElementById('modalSignInPassword').value;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/auth/signin`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    showAlert('success', 'Credentials verified! Redirecting...');
+                    const redirectUrl = `${API_BASE || 'http://localhost:8000'}/dashboard?token=${encodeURIComponent(data.access_token)}&user=${encodeURIComponent(JSON.stringify(data.user))}`;
+                    setTimeout(() => window.location.href = redirectUrl, 400);
+                } else {
+                    showAlert('danger', data.detail || 'Invalid email or password');
+                    btn.disabled = false;
+                    btn.textContent = 'Continue to Dashboard →';
+                }
+            } catch(err) {
+                showAlert('danger', 'Error connecting to authentication server at ' + (API_BASE || 'http://localhost:8000'));
+                btn.disabled = false;
+                btn.textContent = 'Continue to Dashboard →';
+            }
+        });
+
+        document.getElementById('modalSignUpForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('modalSignUpBtn');
+            btn.disabled = true;
+            btn.textContent = 'Creating account...';
+
+            const fullName = document.getElementById('modalSignUpName').value.trim();
+            const email = document.getElementById('modalSignUpEmail').value.trim();
+            const password = document.getElementById('modalSignUpPassword').value;
+            const role = document.getElementById('modalSignUpRole').value;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/auth/signup`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ full_name: fullName, email, password, role })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    showAlert('success', 'Account created! Navigating to dashboard...');
+                    const redirectUrl = `${API_BASE || 'http://localhost:8000'}/dashboard?token=${encodeURIComponent(data.access_token)}&user=${encodeURIComponent(JSON.stringify(data.user))}`;
+                    setTimeout(() => window.location.href = redirectUrl, 400);
+                } else {
+                    showAlert('danger', data.detail || 'Sign up failed');
+                    btn.disabled = false;
+                    btn.textContent = 'Create Account →';
+                }
+            } catch(err) {
+                showAlert('danger', 'Error connecting to authentication server at ' + (API_BASE || 'http://localhost:8000'));
+                btn.disabled = false;
+                btn.textContent = 'Create Account →';
+            }
+        });
+    </script>
+</body>
+</html>

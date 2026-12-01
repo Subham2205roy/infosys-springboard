@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.auth import get_optional_current_user
+from app.models.user import User
 from app.models.billing import Customer, Subscription, AuditLog, Invoice, BillingCycle, LineItemType, InvoiceStatus
 from app.schemas.billing import (
     CustomerCreate,
@@ -35,7 +37,11 @@ router = APIRouter(tags=["Customers & Subscriptions"])
 # Customer Management
 # -------------------------------------------------------------
 @router.post("/customers", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED)
-def create_customer(customer_in: CustomerCreate, db: Session = Depends(get_db)):
+def create_customer(
+    customer_in: CustomerCreate,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
     """Create a new customer profile."""
     existing = db.query(Customer).filter(Customer.email == customer_in.email).first()
     if existing:
@@ -47,6 +53,7 @@ def create_customer(customer_in: CustomerCreate, db: Session = Depends(get_db)):
         company=customer_in.company,
         currency=customer_in.currency,
         metadata_info=customer_in.metadata_info,
+        created_by_user_id=current_user.id if current_user else None,
     )
     db.add(customer)
     db.commit()
@@ -55,17 +62,33 @@ def create_customer(customer_in: CustomerCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/customers", response_model=List[CustomerResponse])
-def list_customers(db: Session = Depends(get_db)):
-    """List all customers."""
-    return db.query(Customer).all()
+def list_customers(
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """List customers with user data isolation."""
+    query = db.query(Customer)
+    if current_user:
+        if current_user.role == "customer":
+            query = query.filter((Customer.user_id == current_user.id) | (Customer.email == current_user.email))
+        elif not current_user.is_superuser:
+            query = query.filter(Customer.created_by_user_id == current_user.id)
+    return query.order_by(Customer.id.desc()).all()
 
 
 @router.get("/customers/{customer_id}", response_model=CustomerResponse)
-def get_customer(customer_id: int, db: Session = Depends(get_db)):
-    """Get customer by ID."""
+def get_customer(
+    customer_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Get customer by ID with access control."""
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
+    if current_user and current_user.role == "customer":
+        if customer.user_id != current_user.id and customer.email != current_user.email:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     return customer
 
 
@@ -116,20 +139,36 @@ def create_subscription(sub_in: SubscriptionCreate, db: Session = Depends(get_db
 def list_subscriptions(
     customer_id: Optional[int] = Query(None, description="Filter by customer ID"),
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    """List subscriptions with optional customer filtering."""
+    """List subscriptions with tenant/user data isolation."""
     query = db.query(Subscription)
+    if current_user:
+        if current_user.role == "customer":
+            cust_ids = [c.id for c in db.query(Customer.id).filter((Customer.user_id == current_user.id) | (Customer.email == current_user.email)).all()]
+            query = query.filter(Subscription.customer_id.in_(cust_ids))
+        elif not current_user.is_superuser:
+            cust_ids = [c.id for c in db.query(Customer.id).filter(Customer.created_by_user_id == current_user.id).all()]
+            query = query.filter(Subscription.customer_id.in_(cust_ids))
     if customer_id:
         query = query.filter(Subscription.customer_id == customer_id)
     return query.order_by(Subscription.id.desc()).all()
 
 
 @router.get("/subscriptions/{subscription_id}", response_model=SubscriptionResponse)
-def get_subscription(subscription_id: int, db: Session = Depends(get_db)):
-    """Get subscription details by ID."""
+def get_subscription(
+    subscription_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Get subscription details by ID with access control."""
     sub = db.query(Subscription).filter(Subscription.id == subscription_id).first()
     if not sub:
         raise HTTPException(status_code=404, detail="Subscription not found")
+    if current_user and current_user.role == "customer":
+        cust = db.query(Customer).filter(Customer.id == sub.customer_id).first()
+        if cust and cust.user_id != current_user.id and cust.email != current_user.email:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     return sub
 
 
@@ -229,9 +268,17 @@ def list_invoices(
     status_filter: Optional[str] = Query(None, description="Filter by status (open, paid, void, uncollectible)"),
     search: Optional[str] = Query(None, description="Search by invoice number"),
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    """List generated invoices with filters."""
+    """List generated invoices with user data isolation."""
     query = db.query(Invoice)
+    if current_user:
+        if current_user.role == "customer":
+            cust_ids = [c.id for c in db.query(Customer.id).filter((Customer.user_id == current_user.id) | (Customer.email == current_user.email)).all()]
+            query = query.filter(Invoice.customer_id.in_(cust_ids))
+        elif not current_user.is_superuser:
+            cust_ids = [c.id for c in db.query(Customer.id).filter(Customer.created_by_user_id == current_user.id).all()]
+            query = query.filter(Invoice.customer_id.in_(cust_ids))
     if customer_id:
         query = query.filter(Invoice.customer_id == customer_id)
     if subscription_id:
@@ -244,11 +291,19 @@ def list_invoices(
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
-def get_invoice(invoice_id: int, db: Session = Depends(get_db)):
-    """Retrieve an invoice by ID."""
+def get_invoice(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
+    """Retrieve an invoice by ID with access control."""
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Invoice not found")
+    if current_user and current_user.role == "customer":
+        cust = db.query(Customer).filter(Customer.id == inv.customer_id).first()
+        if cust and cust.user_id != current_user.id and cust.email != current_user.email:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     return inv
 
 
