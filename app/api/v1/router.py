@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     invoices_ui,
     web_ui,
     dashboard_ui,
+    audit_history,
 )
 
 api_router = APIRouter()
@@ -41,3 +42,6 @@ api_router.include_router(web_ui.router)
 
 # Include Unified Command Center Dashboard
 api_router.include_router(dashboard_ui.router)
+
+# Include Milestone 3: Audit Log Viewer & Billing History
+api_router.include_router(audit_history.router)

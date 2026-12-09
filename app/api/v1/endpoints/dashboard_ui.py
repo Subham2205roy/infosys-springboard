@@ -828,7 +828,7 @@ def dashboard_page():
                         </li>
                         <li class="nav-item w-100">
                             <a class="nav-link" id="nav-tab-subs" data-bs-toggle="tab" href="#tab-subscriptions">
-                                <i class="bi bi-credit-card-2-front"></i> Payments &amp; Webhook
+                                <i class="bi bi-repeat"></i> Subscriptions &amp; Payments
                             </a>
                         </li>
 
@@ -836,6 +836,11 @@ def dashboard_page():
                         <li class="nav-item w-100" id="navItemCustomers">
                             <a class="nav-link" id="nav-tab-customers" data-bs-toggle="tab" href="#tab-customers">
                                 <i class="bi bi-people"></i> Customers
+                            </a>
+                        </li>
+                        <li class="nav-item w-100">
+                            <a class="nav-link" id="nav-tab-audit" data-bs-toggle="tab" href="#tab-audit-history" onclick="loadAuditTab()">
+                                <i class="bi bi-clock-history"></i> Audit &amp; History
                             </a>
                         </li>
                         <li class="nav-item w-100">
@@ -1024,7 +1029,10 @@ def dashboard_page():
                                     <span>Immediate Operations</span>
                                 </div>
                                 <div class="ops-actions">
-                                    <button class="btn-apex" onclick="openProrationPreviewModal()">
+                                    <button class="btn-apex" data-bs-toggle="modal" data-bs-target="#createSubModal" id="btnQuickNewSub">
+                                        <i class="bi bi-plus-circle"></i> New Subscription
+                                    </button>
+                                    <button class="btn-apex-outline" onclick="openProrationPreviewModal()">
                                         <i class="bi bi-sliders"></i> Change Plan &amp; Proration
                                     </button>
                                     <button class="btn-apex-outline" onclick="showGenerateInvoiceModal()" id="btnQuickGenInvoice">
@@ -1032,9 +1040,6 @@ def dashboard_page():
                                     </button>
                                     <button class="btn-apex-outline" onclick="switchTab('nav-tab-invoices')">
                                         <i class="bi bi-file-earmark-text"></i> Invoices
-                                    </button>
-                                    <button class="btn-apex-outline" data-bs-toggle="modal" data-bs-target="#createSubModal" id="btnQuickNewSub">
-                                        <i class="bi bi-plus-circle"></i> New Sub
                                     </button>
                                     <button class="btn-apex-outline" data-bs-toggle="modal" data-bs-target="#createPlanModal" id="btnQuickNewPlan">
                                         <i class="bi bi-box"></i> Add Plan
@@ -1185,10 +1190,11 @@ def dashboard_page():
                                                 <th>Company</th>
                                                 <th>Currency</th>
                                                 <th>Created Date</th>
+                                                <th class="text-end pe-4">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody id="customersTableBody">
-                                            <tr><td colspan="6" class="text-center py-4 text-muted">Loading customers...</td></tr>
+                                            <tr><td colspan="7" class="text-center py-4 text-muted">Loading customers...</td></tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -1285,6 +1291,124 @@ def dashboard_page():
                                 </div>
                             </div>
                         </div>
+
+                        <!-- TAB 7: AUDIT LOG VIEWER & CUSTOMER BILLING HISTORY (M3 Task 3) -->
+                        <div class="tab-pane fade" id="tab-audit-history">
+                            <div class="row g-4 mb-4">
+                                <!-- Left: Customer Billing Timeline -->
+                                <div class="col-lg-8">
+                                    <div class="panel-card h-100">
+                                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                                            <div>
+                                                <h5 class="fw-bold mb-0">Customer Billing Timeline</h5>
+                                            </div>
+                                            <select id="auditCustomerSelect" class="form-select form-select-sm" style="max-width: 260px;" onchange="loadCustomerHistoryAndSummary()">
+                                                <option value="">Select customer...</option>
+                                            </select>
+                                        </div>
+                                        <div id="customerTimelineList" class="stream-list">
+                                            <div class="text-center py-4 text-muted small">Select a customer to view their chronological billing timeline.</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Right: Customer Activity Summary Card -->
+                                <div class="col-lg-4">
+                                    <div class="panel-card h-100">
+                                        <div class="lifecycle-tag">ACTIVITY SUMMARY</div>
+                                        <h5 class="fw-bold mb-3" id="summaryCustomerTitle">Customer Summary</h5>
+                                        <div class="d-flex flex-column gap-2">
+                                            <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light">
+                                                <span class="small fw-semibold text-muted">Total Invoices</span>
+                                                <span class="fw-bold fs-6" id="sumInvoices">0</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light">
+                                                <span class="small fw-semibold text-muted">Successful Payments</span>
+                                                <span class="fw-bold fs-6 text-success" id="sumPaidCount">0</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light">
+                                                <span class="small fw-semibold text-muted">Total Amount Paid</span>
+                                                <span class="fw-bold fs-6 text-primary" id="sumPaidAmount">&#8377;0.00</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light">
+                                                <span class="small fw-semibold text-muted">Failed Payments</span>
+                                                <span class="fw-bold fs-6 text-danger" id="sumFailed">0</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light">
+                                                <span class="small fw-semibold text-muted">Refunds Issued</span>
+                                                <span class="fw-bold fs-6" id="sumRefunds">0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Audit Log Viewer with Filters -->
+                            <div class="panel-card">
+                                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                                    <div>
+                                        <div class="lifecycle-tag">SYSTEM AUDIT TRAIL</div>
+                                        <h5 class="fw-bold mb-0">Audit Log Viewer</h5>
+                                    </div>
+                                    <button class="btn-apex btn-sm" onclick="loadAuditLogs()"><i class="bi bi-funnel"></i> Apply Filters</button>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-3">
+                                        <select id="auditFilterEntity" class="form-select form-select-sm">
+                                            <option value="">All Entity Types</option>
+                                            <option value="subscriptions">Subscriptions</option>
+                                            <option value="invoices">Invoices</option>
+                                            <option value="payments">Payments</option>
+                                            <option value="customers">Customers</option>
+                                            <option value="plans">Plans</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="text" id="auditFilterAction" class="form-control form-control-sm" placeholder="Filter action (e.g. plan_changed)">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="date" id="auditFilterStart" class="form-control form-control-sm" title="Start date">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="date" id="auditFilterEnd" class="form-control form-control-sm" title="End date">
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-hover table-sm align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Date</th>
+                                                <th>Action</th>
+                                                <th>Entity</th>
+                                                <th>Performed By</th>
+                                                <th>Details</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="auditLogsTableBody">
+                                            <tr><td colspan="5" class="text-center py-4 text-muted">Loading audit logs...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subscription Plan Change History Modal (M3 Task 3) -->
+        <div class="modal fade" id="subHistoryModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content rounded-4 border-0 shadow">
+                    <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold" id="subHistoryTitle">Subscription Plan Change History</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4" id="subHistoryBody">Loading...</div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
                     </div>
                 </div>
             </div>
@@ -1320,6 +1444,13 @@ def dashboard_page():
                     </div>
                     <form id="prorationForm">
                         <div class="modal-body p-4">
+                            <div id="prorationEmptyAlert" class="alert alert-warning d-none small rounded-3 mb-3">
+                                <div class="fw-bold mb-1">No active subscriptions found</div>
+                                <div>You need at least one active or trial subscription before changing plans.</div>
+                                <button type="button" class="btn btn-sm btn-dark mt-2" onclick="switchFromProrationToCreateSub()">
+                                    Create Subscription First &rarr;
+                                </button>
+                            </div>
                             <div class="mb-3">
                                 <label class="form-label small text-muted fw-semibold">Select Subscription</label>
                                 <select id="prorationSubSelect" class="form-select" onchange="updateProrationPreview()">
@@ -1375,9 +1506,11 @@ def dashboard_page():
                     <form id="genInvoiceForm">
                         <div class="modal-body p-4">
                             <div class="mb-3">
-                                <label class="form-label small text-muted fw-semibold">Subscription ID</label>
-                                <input type="number" id="genSubId" class="form-control" required placeholder="e.g. 1">
-                                <small class="text-muted">Enter active subscription ID to generate line items &amp; calculate taxes.</small>
+                                <label class="form-label small text-muted fw-semibold">Select Subscription</label>
+                                <select id="genSubId" class="form-select" required>
+                                    <option value="">Choose subscription...</option>
+                                </select>
+                                <small class="text-muted">Select an active subscription to generate line items &amp; calculate taxes.</small>
                             </div>
                         </div>
                         <div class="modal-footer border-top">
@@ -1489,13 +1622,20 @@ def dashboard_page():
                     </div>
                     <form id="createSubForm">
                         <div class="modal-body p-4">
-                            <div class="mb-3">
-                                <label class="form-label small text-muted fw-semibold">Customer ID</label>
-                                <input type="number" id="subCustId" class="form-control" required placeholder="e.g. 1">
+                            <div id="createSubEmptyCustAlert" class="alert alert-info d-none small rounded-3 mb-3">
+                                No customer profile found yet. Add a customer first to subscribe them to a plan.
                             </div>
                             <div class="mb-3">
-                                <label class="form-label small text-muted fw-semibold">Plan ID</label>
-                                <input type="number" id="subPlanId" class="form-control" required placeholder="e.g. 1">
+                                <label class="form-label small text-muted fw-semibold">Select Customer</label>
+                                <select id="subCustId" class="form-select" required>
+                                    <option value="">Choose customer...</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted fw-semibold">Select Subscription Plan</label>
+                                <select id="subPlanId" class="form-select" required>
+                                    <option value="">Choose plan...</option>
+                                </select>
                             </div>
                             <div class="form-check form-switch mb-3">
                                 <input class="form-check-input" type="checkbox" id="subWithTrial" checked>
@@ -1516,12 +1656,14 @@ def dashboard_page():
             let currentUser = null;
             let currentToken = null;
             let currentViewingInvoiceId = null;
+            let currentViewingInvoice = null;
             let invoiceModalInstance;
             let genInvoiceModalInstance;
             let prorationModalInstance;
             let allPlansCache = [];
             let allSubsCache = [];
             let allInvoicesCache = [];
+            let allCustomersCache = [];
 
             document.addEventListener('DOMContentLoaded', () => {
                 invoiceModalInstance = new bootstrap.Modal(document.getElementById('invoiceModal'));
@@ -1612,6 +1754,17 @@ def dashboard_page():
             }
 
             function showGenerateInvoiceModal() {
+                const sel = document.getElementById('genSubId');
+                const activeSubs = allSubsCache.filter(s => s.status !== 'cancelled');
+                if (activeSubs.length === 0) {
+                    sel.innerHTML = '<option value="">No active subscriptions available</option>';
+                } else {
+                    sel.innerHTML = activeSubs.map(s => {
+                        const cust = allCustomersCache.find(c => c.id === s.customer_id);
+                        const plan = allPlansCache.find(p => p.id === s.plan_id);
+                        return `<option value="${s.id}">Sub #${s.id} - ${cust ? cust.name : 'Customer #' + s.customer_id} (${plan ? plan.name : 'Plan #' + s.plan_id})</option>`;
+                    }).join('');
+                }
                 genInvoiceModalInstance.show();
             }
 
@@ -1727,10 +1880,15 @@ def dashboard_page():
             document.getElementById('genInvoiceForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const subId = parseInt(document.getElementById('genSubId').value);
+                if (!subId) return alert('Please select a subscription');
                 try {
-                    const res = await fetch(`/api/v1/invoices/generate?subscription_id=${subId}`, {
+                    const res = await fetch('/api/v1/invoices/generate', {
                         method: 'POST',
-                        headers: {'Authorization': `Bearer ${currentToken}`}
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${currentToken}`
+                        },
+                        body: JSON.stringify({ subscription_id: subId })
                     });
                     const data = await res.json();
                     if (res.ok) {
@@ -1738,7 +1896,8 @@ def dashboard_page():
                         alert(`Invoice ${data.invoice_number} successfully created!`);
                         refreshDashboardData();
                     } else {
-                        alert(data.detail || 'Failed to generate invoice');
+                        const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+                        alert(errMsg || 'Failed to generate invoice');
                     }
                 } catch(err) {
                     alert('Error communicating with billing engine');
@@ -1814,6 +1973,7 @@ def dashboard_page():
                 });
                 if (!res.ok) return alert('Failed to fetch invoice details');
                 const inv = await res.json();
+                currentViewingInvoice = inv;
 
                 document.getElementById('modalInvoiceTitle').textContent = `Invoice ${inv.invoice_number}`;
                 document.getElementById('modalPdfBtn').href = `/api/v1/payments/invoices/${inv.id}/pdf`;
@@ -1858,7 +2018,7 @@ def dashboard_page():
             }
 
             async function payCurrentInvoice() {
-                if (!currentViewingInvoiceId) return;
+                if (!currentViewingInvoiceId || !currentViewingInvoice) return;
                 const payBtn = document.getElementById('modalPayBtn');
                 payBtn.disabled = true;
                 payBtn.textContent = 'Processing Payment...';
@@ -1866,9 +2026,15 @@ def dashboard_page():
                 try {
                     const res = await fetch('/api/v1/payments/process-mock', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${currentToken}`
+                        },
                         body: JSON.stringify({
-                            invoice_id: currentViewingInvoiceId,
+                            invoice_id: currentViewingInvoice.id,
+                            customer_id: currentViewingInvoice.customer_id,
+                            amount: parseFloat(currentViewingInvoice.total_amount),
+                            currency: currentViewingInvoice.currency || 'INR',
                             force_status: 'succeeded'
                         })
                     });
@@ -1878,7 +2044,8 @@ def dashboard_page():
                         invoiceModalInstance.hide();
                         refreshDashboardData();
                     } else {
-                        alert(data.detail || 'Payment simulation failed');
+                        const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+                        alert(errMsg || 'Payment simulation failed');
                     }
                 } catch(e) {
                     alert('Error communicating with mock payment gateway');
@@ -1889,20 +2056,76 @@ def dashboard_page():
             }
 
             // ------------------ PRORATION PREVIEW ------------------
+            function switchFromProrationToCreateSub() {
+                prorationModalInstance.hide();
+                const createSubEl = document.getElementById('createSubModal');
+                populateCreateSubModalDropdowns();
+                bootstrap.Modal.getOrCreateInstance(createSubEl).show();
+            }
+
+            function openCreateSubWithSelection(preCustId = null, prePlanId = null) {
+                populateCreateSubModalDropdowns();
+                if (preCustId) document.getElementById('subCustId').value = preCustId;
+                if (prePlanId) document.getElementById('subPlanId').value = prePlanId;
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('createSubModal')).show();
+            }
+
+            function populateCreateSubModalDropdowns() {
+                const custSel = document.getElementById('subCustId');
+                const planSel = document.getElementById('subPlanId');
+                const emptyAlert = document.getElementById('createSubEmptyCustAlert');
+
+                if (allCustomersCache.length === 0) {
+                    emptyAlert.classList.remove('d-none');
+                    custSel.innerHTML = '<option value="">No customers available (Add Customer first)</option>';
+                } else {
+                    emptyAlert.classList.add('d-none');
+                    custSel.innerHTML = allCustomersCache.map(c =>
+                        `<option value="${c.id}">${c.name} (${c.email})</option>`
+                    ).join('');
+                }
+
+                const activePlans = allPlansCache.filter(p => !p.is_archived);
+                if (activePlans.length === 0) {
+                    planSel.innerHTML = '<option value="">No plans available (Add Plan first)</option>';
+                } else {
+                    planSel.innerHTML = activePlans.map(p =>
+                        `<option value="${p.id}">${p.name} - ₹${parseFloat(p.price).toFixed(2)}/${p.billing_interval}</option>`
+                    ).join('');
+                }
+            }
+
+            document.getElementById('createSubModal').addEventListener('show.bs.modal', populateCreateSubModalDropdowns);
+
             function openProrationPreviewModal() {
                 const subSelect = document.getElementById('prorationSubSelect');
                 const planSelect = document.getElementById('prorationPlanSelect');
+                const emptyAlert = document.getElementById('prorationEmptyAlert');
+                const confirmBtn = document.getElementById('btnConfirmUpgrade');
 
-                subSelect.innerHTML = '<option value="">Choose active subscription...</option>' +
-                    allSubsCache.filter(s => s.status !== 'cancelled').map(s => `
-                        <option value="${s.id}">Subscription #${s.id} (Customer #${s.customer_id}, Plan #${s.plan_id})</option>
-                    `).join('');
+                const eligibleSubs = allSubsCache.filter(s => s.status !== 'cancelled');
+                if (eligibleSubs.length === 0) {
+                    emptyAlert.classList.remove('d-none');
+                    subSelect.innerHTML = '<option value="">No active subscriptions found...</option>';
+                    subSelect.disabled = true;
+                    confirmBtn.disabled = true;
+                } else {
+                    emptyAlert.classList.add('d-none');
+                    subSelect.disabled = false;
+                    confirmBtn.disabled = false;
+                    subSelect.innerHTML = eligibleSubs.map(s => {
+                        const cust = allCustomersCache.find(c => c.id === s.customer_id);
+                        const plan = allPlansCache.find(p => p.id === s.plan_id);
+                        return `<option value="${s.id}">Sub #${s.id} - ${cust ? cust.name : 'Customer #' + s.customer_id} (${plan ? plan.name : 'Plan #' + s.plan_id})</option>`;
+                    }).join('');
+                }
 
                 planSelect.innerHTML = '<option value="">Choose new plan tier...</option>' +
                     allPlansCache.filter(p => !p.is_archived).map(p => `
                         <option value="${p.id}" data-price="${p.price}" data-name="${p.name}">${p.name} - ₹${parseFloat(p.price).toFixed(2)}/${p.billing_interval}</option>
                     `).join('');
 
+                updateProrationPreview();
                 prorationModalInstance.show();
             }
 
@@ -1985,7 +2208,8 @@ def dashboard_page():
                                     <li><i class="bi bi-check2 text-success me-2"></i> ${p.trial_period_days} Days Free Trial</li>
                                     <li><i class="bi bi-check2 text-success me-2"></i> Code: <code>${p.code}</code></li>
                                 </ul>
-                                <div class="mt-auto">
+                                <div class="mt-auto d-flex flex-column gap-2">
+                                    ${p.is_archived ? '' : `<button class="btn-apex btn-sm w-100 justify-content-center" onclick="openCreateSubWithSelection(null, ${p.id})"><i class="bi bi-plus-circle"></i> Subscribe Customer</button>`}
                                     ${p.is_archived ? '' : `<button class="btn btn-sm btn-outline-danger w-100" onclick="archivePlan(${p.id})"><i class="bi bi-archive me-1"></i> Archive Plan</button>`}
                                 </div>
                             </div>
@@ -2030,10 +2254,11 @@ def dashboard_page():
                 try {
                     const res = await fetch('/api/v1/customers', { headers: { 'Authorization': 'Bearer ' + currentToken } });
                     const customers = await res.json();
-                    document.getElementById('kpiCustomers').textContent = Array.isArray(customers) ? customers.length : 0;
+                    allCustomersCache = Array.isArray(customers) ? customers : [];
+                    document.getElementById('kpiCustomers').textContent = allCustomersCache.length;
                     const tbody = document.getElementById('customersTableBody');
                     if (!customers || customers.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No customers registered yet.</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">No customers registered yet.</td></tr>';
                         return;
                     }
                     tbody.innerHTML = customers.map(c => `
@@ -2044,6 +2269,10 @@ def dashboard_page():
                             <td>${c.company || '-'}</td>
                             <td><span class="badge bg-light text-dark border">${c.currency}</span></td>
                             <td>${c.created_at ? c.created_at.substring(0, 10) : '-'}</td>
+                            <td class="text-end pe-4">
+                                <button class="btn-apex-outline btn-sm me-1" onclick="openCustomerHistoryTab(${c.id})"><i class="bi bi-clock-history"></i> History</button>
+                                <button class="btn-apex btn-sm" onclick="openCreateSubWithSelection(${c.id}, null)"><i class="bi bi-plus-circle"></i> Subscribe</button>
+                            </td>
                         </tr>
                     `).join('');
                 } catch(e) {
@@ -2107,6 +2336,7 @@ def dashboard_page():
                                 <td>${s.current_period_end ? s.current_period_end.substring(0, 10) : '-'}</td>
                                 <td>${s.cancel_at_period_end ? '<span class="badge bg-warning text-dark">Scheduled</span>' : 'No'}</td>
                                 <td class="text-end pe-4">
+                                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openSubHistoryModal(${s.id})"><i class="bi bi-clock-history"></i> History</button>
                                     ${s.status === 'active' ? `<button class="btn btn-sm btn-outline-warning me-1" onclick="pauseSub(${s.id})">Pause</button>` : ''}
                                     ${s.status === 'paused' ? `<button class="btn btn-sm btn-outline-success me-1" onclick="resumeSub(${s.id})">Resume</button>` : ''}
                                     ${s.status !== 'cancelled' ? `<button class="btn btn-sm btn-outline-danger" onclick="cancelSub(${s.id})">Cancel</button>` : '<span class="text-muted small">Terminated</span>'}
@@ -2155,6 +2385,171 @@ def dashboard_page():
                     body: JSON.stringify({immediate: true, reason: 'Dashboard cancellation'})
                 });
                 refreshDashboardData();
+            }
+
+            // ------------------ MILESTONE 3: AUDIT LOGS & BILLING HISTORY ------------------
+            function openCustomerHistoryTab(customerId) {
+                switchTab('nav-tab-audit');
+                populateAuditCustomerDropdown(customerId);
+                loadCustomerHistoryAndSummary();
+                loadAuditLogs();
+            }
+
+            function loadAuditTab() {
+                populateAuditCustomerDropdown();
+                loadCustomerHistoryAndSummary();
+                loadAuditLogs();
+            }
+
+            function populateAuditCustomerDropdown(selectedId = null) {
+                const sel = document.getElementById('auditCustomerSelect');
+                if (!sel) return;
+                const currentVal = selectedId || sel.value;
+                if (allCustomersCache.length === 0) {
+                    sel.innerHTML = '<option value="">No customers found</option>';
+                    return;
+                }
+                sel.innerHTML = allCustomersCache.map(c =>
+                    `<option value="${c.id}">${c.name} (${c.company || c.email})</option>`
+                ).join('');
+                if (currentVal && allCustomersCache.some(c => c.id == currentVal)) {
+                    sel.value = currentVal;
+                }
+            }
+
+            async function loadCustomerHistoryAndSummary() {
+                const custId = document.getElementById('auditCustomerSelect').value;
+                const timelineEl = document.getElementById('customerTimelineList');
+                if (!custId) {
+                    timelineEl.innerHTML = '<div class="text-center py-4 text-muted small">Select a customer to view their billing timeline.</div>';
+                    return;
+                }
+
+                try {
+                    const [histRes, sumRes] = await Promise.all([
+                        fetch(`/api/v1/customers/${custId}/billing-history`, { headers: { 'Authorization': `Bearer ${currentToken}` } }),
+                        fetch(`/api/v1/customers/${custId}/activity-summary`, { headers: { 'Authorization': `Bearer ${currentToken}` } })
+                    ]);
+
+                    if (sumRes.ok) {
+                        const s = await sumRes.json();
+                        document.getElementById('summaryCustomerTitle').textContent = s.customer_name || 'Customer Summary';
+                        document.getElementById('sumInvoices').textContent = s.total_invoices;
+                        document.getElementById('sumPaidCount').textContent = s.total_paid;
+                        document.getElementById('sumPaidAmount').textContent = `₹${parseFloat(s.total_amount_paid || 0).toFixed(2)}`;
+                        document.getElementById('sumFailed').textContent = s.failed_payments;
+                        document.getElementById('sumRefunds').textContent = s.refunds;
+                    }
+
+                    if (histRes.ok) {
+                        const h = await histRes.json();
+                        if (!h.timeline || h.timeline.length === 0) {
+                            timelineEl.innerHTML = '<div class="text-center py-4 text-muted small">No billing events recorded for this customer yet.</div>';
+                        } else {
+                            timelineEl.innerHTML = h.timeline.map(ev => `
+                                <div class="stream-item">
+                                    <div class="stream-left">
+                                        <div class="stream-icon ${ev.event_type.includes('paid') || ev.event_type.includes('received') ? 'success' : 'indigo'}">
+                                            <i class="bi bi-clock-history"></i>
+                                        </div>
+                                        <div>
+                                            <div class="stream-title">${ev.title}</div>
+                                            <div class="stream-meta">${ev.description}</div>
+                                        </div>
+                                    </div>
+                                    <div class="stream-right">
+                                        <div class="fw-bold" style="font-size:12px;">${ev.timestamp ? ev.timestamp.substring(0, 10) : '-'}</div>
+                                        <div class="stream-meta">${ev.performed_by}</div>
+                                    </div>
+                                </div>
+                            `).join('');
+                        }
+                    }
+                } catch(e) {
+                    console.error(e);
+                }
+            }
+
+            async function loadAuditLogs() {
+                const entityType = document.getElementById('auditFilterEntity').value;
+                const action = document.getElementById('auditFilterAction').value.trim();
+                const startDate = document.getElementById('auditFilterStart').value;
+                const endDate = document.getElementById('auditFilterEnd').value;
+
+                let url = '/api/v1/audit-logs?';
+                if (entityType) url += `entity_type=${encodeURIComponent(entityType)}&`;
+                if (action) url += `action=${encodeURIComponent(action)}&`;
+                if (startDate) url += `start_date=${encodeURIComponent(startDate)}&`;
+                if (endDate) url += `end_date=${encodeURIComponent(endDate)}&`;
+
+                try {
+                    const res = await fetch(url, { headers: { 'Authorization': `Bearer ${currentToken}` } });
+                    const logs = await res.json();
+                    const tbody = document.getElementById('auditLogsTableBody');
+                    if (!Array.isArray(logs) || logs.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No audit logs match the selected filters.</td></tr>';
+                        return;
+                    }
+                    tbody.innerHTML = logs.map(l => `
+                        <tr>
+                            <td class="small font-monospace">${l.created_at ? l.created_at.substring(0, 16).replace('T', ' ') : '-'}</td>
+                            <td><span class="badge bg-primary bg-opacity-10 text-primary">${l.action}</span></td>
+                            <td class="small">${l.entity_name} #${l.entity_id}</td>
+                            <td class="small fw-semibold">${l.performed_by || 'system'}</td>
+                            <td class="small text-muted font-monospace">${JSON.stringify(l.new_state || {})}</td>
+                        </tr>
+                    `).join('');
+                } catch(e) {
+                    console.error(e);
+                }
+            }
+
+            async function openSubHistoryModal(subId) {
+                const modalEl = document.getElementById('subHistoryModal');
+                const bodyEl = document.getElementById('subHistoryBody');
+                document.getElementById('subHistoryTitle').textContent = `Subscription #${subId} · Plan Change History`;
+                bodyEl.innerHTML = '<div class="text-center py-4 text-muted">Loading subscription history...</div>';
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+                try {
+                    const res = await fetch(`/api/v1/subscriptions/${subId}/history`, {
+                        headers: { 'Authorization': `Bearer ${currentToken}` }
+                    });
+                    if (!res.ok) {
+                        bodyEl.innerHTML = '<div class="alert alert-danger small">Failed to load subscription history.</div>';
+                        return;
+                    }
+                    const data = await res.json();
+                    const changesHtml = (data.plan_changes || []).length > 0
+                        ? data.plan_changes.map(pc => `
+                            <div class="d-flex justify-content-between align-items-center p-2 rounded-3 bg-light mb-2">
+                                <span class="fw-bold small">${pc.transition}</span>
+                                <span class="text-muted small font-monospace">${pc.changed_at ? pc.changed_at.substring(0, 10) : '-'}</span>
+                            </div>
+                        `).join('')
+                        : '<div class="text-muted small mb-3">No plan upgrades or downgrades recorded yet.</div>';
+
+                    const eventsHtml = (data.lifecycle_events || []).map(ev => `
+                        <li class="list-group-item px-0 d-flex justify-content-between small">
+                            <span><strong>${ev.action}</strong> (${ev.performed_by})</span>
+                            <span class="text-muted font-monospace">${ev.timestamp ? ev.timestamp.substring(0, 10) : '-'}</span>
+                        </li>
+                    `).join('');
+
+                    bodyEl.innerHTML = `
+                        <div class="p-3 rounded-3 bg-primary bg-opacity-10 mb-3">
+                            <div class="small text-primary fw-bold text-uppercase">Current Plan</div>
+                            <div class="fs-5 fw-bold">${data.current_plan.name} (&#8377;${parseFloat(data.current_plan.price).toFixed(2)}/${data.current_plan.billing_interval})</div>
+                            <div class="small text-muted">Status: <strong>${data.status.toUpperCase()}</strong></div>
+                        </div>
+                        <h6 class="fw-bold small text-uppercase text-muted mb-2">Plan Changes</h6>
+                        ${changesHtml}
+                        <h6 class="fw-bold small text-uppercase text-muted mt-3 mb-2">Lifecycle Events</h6>
+                        <ul class="list-group list-group-flush">${eventsHtml || '<li class="list-group-item px-0 text-muted small">No lifecycle transitions logged.</li>'}</ul>
+                    `;
+                } catch(e) {
+                    bodyEl.innerHTML = '<div class="alert alert-danger small">Error loading subscription history.</div>';
+                }
             }
         </script>
     </body>

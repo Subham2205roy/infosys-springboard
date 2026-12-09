@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.auth import get_optional_current_user
 from app.models.user import User
-from app.models.billing import Customer, Subscription, AuditLog, Invoice, BillingCycle, LineItemType, InvoiceStatus
+from app.models.billing import Customer, Subscription, SubscriptionStatus, AuditLog, Invoice, BillingCycle, LineItemType, InvoiceStatus
 from app.schemas.billing import (
     CustomerCreate,
     CustomerUpdate,
@@ -234,6 +234,36 @@ def generate_invoice_endpoint(
     if not sub:
         raise HTTPException(status_code=404, detail="Subscription not found")
 
+    if sub.status == SubscriptionStatus.CANCELLED:
+        raise HTTPException(status_code=400, detail="Cannot generate an invoice for a cancelled subscription.")
+
+    existing_open = (
+        db.query(Invoice)
+        .filter(Invoice.subscription_id == sub.id, Invoice.status == InvoiceStatus.OPEN)
+        .first()
+    )
+    if existing_open:
+        raise HTTPException(
+            status_code=400,
+            detail=f"An open unpaid invoice ({existing_open.invoice_number}) already exists for this subscription. Please pay it before generating another.",
+        )
+
+    if sub.current_period_start:
+        existing_paid_cycle = (
+            db.query(Invoice)
+            .filter(
+                Invoice.subscription_id == sub.id,
+                Invoice.status == InvoiceStatus.PAID,
+                Invoice.created_at >= sub.current_period_start,
+            )
+            .first()
+        )
+        if existing_paid_cycle:
+            raise HTTPException(
+                status_code=400,
+                detail=f"An invoice ({existing_paid_cycle.invoice_number}) has already been generated and paid for the current billing cycle.",
+            )
+
     plan = sub.plan
     line_items = [
         {
@@ -305,18 +335,3 @@ def get_invoice(
         if cust and cust.user_id != current_user.id and cust.email != current_user.email:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     return inv
-
-
-@router.get("/audit-logs", response_model=List[AuditLogResponse])
-def list_audit_logs(
-    entity_name: Optional[str] = Query(None),
-    entity_id: Optional[int] = Query(None),
-    db: Session = Depends(get_db),
-):
-    """List audit log events."""
-    query = db.query(AuditLog)
-    if entity_name:
-        query = query.filter(AuditLog.entity_name == entity_name)
-    if entity_id:
-        query = query.filter(AuditLog.entity_id == entity_id)
-    return query.order_by(AuditLog.id.desc()).limit(100).all()
